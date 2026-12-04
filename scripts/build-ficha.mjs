@@ -9,6 +9,14 @@
 
    Asi que deja de rebotar: esa ruta SIRVE el inicio, y la URL se queda.
 
+   EL CANONICAL ES LA RAIZ (desde el 4-dic-2026). Del 18-sep al 4-dic el sitio
+   declaro esta ruta como inicio, y la raiz redirigia aqui por JS y, desde el
+   8-nov, con meta refresh. Google la ignoro en todos los rastreos (el ultimo,
+   23-nov) y siguio eligiendo la raiz. GitHub Pages no da 301, asi que se dejo de
+   pelear: la raiz es el inicio y esta ruta es una copia con canonical a la raiz.
+   La direccion de la ficha sigue sirviendo el sitio entero; solo deja de ser la
+   que se indexa.
+
    No es una copia a mano. Se genera desde index.html en cada build, porque
    dos ficheros con el mismo contenido mantenidos por separado divergen —
    es la forma de fallo que mas veces ha aparecido en este repo. Si alguien
@@ -65,19 +73,14 @@ export function aAbsoluto(html) {
 }
 
 /** El HTML que le toca a /Dra.Angela_Barbosa/index.html. */
-/** El meta refresh con el que la raiz le dice a Google «el inicio es la ficha».
- *  En la copia seria un bucle: la pagina se recargaria a si misma sin parar. */
-export const REFRESH_RAIZ = `  <meta http-equiv="refresh" content="0; url=/${RUTA_FICHA}/" />\n`;
-
 export function paginaFicha(inicio) {
-  /* El canonical se copia tal cual de index.html, que desde 9f0f796 ya apunta
-     a esta ruta. Lo unico que NO se copia es el refresh de la raiz. Si no esta
-     (alguien lo cambio), se aborta: copiar a ciegas un refresh distinto dejaria
-     la direccion de la ficha rebotando en bucle. */
-  if (!inicio.includes(REFRESH_RAIZ)) {
-    throw new Error(`index.html no lleva el refresh esperado:\n${REFRESH_RAIZ}`);
+  /* El canonical se copia tal cual de index.html, que apunta a la raiz. Si la
+     raiz volviera a redirigir aqui (refresh o location.replace), la copia
+     rebotaria en bucle sobre si misma: se aborta antes de escribirla. */
+  if (/http-equiv="refresh"/i.test(inicio) || /location\.replace\(/.test(inicio)) {
+    throw new Error('index.html redirige (refresh o location.replace): la copia de la ficha entraria en bucle');
   }
-  const html = aAbsoluto(inicio.replace(REFRESH_RAIZ, ''));
+  const html = aAbsoluto(inicio);
   return html.replace('<html lang="es">', `<html lang="es">\n${MARCA}`);
 }
 
@@ -94,8 +97,9 @@ ${MARCA}
   <!-- Alias en la grafia que teclearia una persona: minusculas y guion.
        /dra.angela_barbosa daria 404 (GitHub Pages distingue mayusculas) y
        Google lee «Angela_Barbosa» como un termino unico, no como dos.
-       No repite el sitio: lleva a la direccion que va en la ficha. -->
-  <link rel="canonical" href="https://luxesmilee.com${destino}" />
+       No repite el sitio: lleva a la direccion que va en la ficha. El canonical
+       es la raiz, como el de la ficha (4-dic-2026). -->
+  <link rel="canonical" href="https://luxesmilee.com/" />
   <meta http-equiv="refresh" content="0; url=${destino}" />
 ${FAVICON}
   <style>
