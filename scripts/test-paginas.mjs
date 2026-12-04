@@ -431,21 +431,15 @@ console.log('\n11. la direccion de la ficha sirve el sitio y no rebota');
     const aqui = destinos(html, '/Dra.Angela_Barbosa/');
     ok(aqui.length === 0, aqui.length ? `rebota a ${aqui.join(', ')}` : 'no rebota: su redireccion no se dispara aqui');
 
-    // La raiz lleva al inicio de verdad, sin perder la atribucion ni el ancla.
+    // La raiz ES el inicio desde el 4-dic-2026: no redirige a ninguna parte.
+    // Del 28-sep al 4-dic redirigia aqui (JS y, desde el 8-nov, meta refresh) y
+    // Google la siguio eligiendo como canonica en todos los rastreos. Si vuelve
+    // una redireccion, la copia de la ficha rebotaria en bucle sobre si misma.
     const raiz = readFileSync('index.html', 'utf8');
-    // Y se lo dice a Google con un refresh inmediato: el JS solo no le basto
-    // (8-nov-2026, seis semanas eligiendo la raiz). Debe ir DESPUES del script:
-    // si va antes, el refresh gana y se pierden ?gclid y #ancla.
-    const iScript = raiz.indexOf("location.replace('/Dra.Angela_Barbosa/'");
-    const iRefresh = raiz.search(/<meta http-equiv="refresh" content="0; url=\/Dra\.Angela_Barbosa\/"/);
-    ok(iRefresh > iScript && iScript > -1,
-       iRefresh < 0 ? 'la raiz no lleva el refresh a /Dra.Angela_Barbosa/'
-                    : iRefresh > iScript ? 'la raiz lleva el refresh a /Dra.Angela_Barbosa/, detras del script'
-                                         : 'el refresh de la raiz va ANTES del script: perderia ?gclid');
+    ok(!/http-equiv="refresh"/i.test(raiz), 'la raiz no lleva meta refresh');
     for (const ruta of ['/', '/index.html']) {
       const d = destinos(raiz, ruta);
-      ok(d.length === 1 && d[0] === '/Dra.Angela_Barbosa/?gclid=X&utm_source=g#contacto',
-         `${ruta} redirige a /Dra.Angela_Barbosa/ conservando ?gclid y #ancla (${d.join(', ') || 'no redirige'})`);
+      ok(d.length === 0, d.length ? `${ruta} redirige a ${d.join(', ')}` : `${ruta} no redirige: es el inicio`);
     }
 
     // Que sea el sitio de verdad, no una pagina delgada con el mismo nombre.
@@ -482,18 +476,16 @@ console.log('\n11. la direccion de la ficha sirve el sitio y no rebota');
   }
 }
 
-// ── 12. una sola direccion de inicio, dicha en ocho sitios ────────────────
-// El 18-sep-2026 el sitio dejo de canonizar en la raiz y paso a canonizar en
-// /Dra.Angela_Barbosa/, la direccion que se reparte junto a la ficha de Google.
-// Eso se declara en OCHO sitios distintos —canonical, og:url, el JSON-LD del
-// negocio, el x-default de las tres landings, el sitemap y la miga de pan del
-// blog— y cambiar uno solo no rompe nada visible: la pagina sigue abriendo.
-// Lo unico que pasa es que Google recibe dos respuestas a la misma pregunta y
-// se queda con la que quiere. Por eso esto se comprueba: no para que funcione,
-// sino para que no haya DOS verdades.
+// ── 12. una sola direccion de inicio, dicha en diez sitios ────────────────
+// El inicio se declara en DIEZ sitios —canonical, og:url, el JSON-LD del negocio,
+// el canonical de la ficha y del alias, el x-default de las tres landings, el
+// sitemap y la miga de pan del blog— y cambiar uno solo no rompe nada visible.
+// Lo unico que pasa es que Google recibe dos respuestas y elige. Del 18-sep al
+// 4-dic-2026 se declaro /Dra.Angela_Barbosa/ y Google eligio la raiz igualmente;
+// desde el 4-dic la raiz es el inicio y la ficha una copia con canonical a ella.
 console.log('\n12. la direccion del inicio: una sola, en todos los sitios');
 {
-  const BASE = 'https://luxesmilee.com/Dra.Angela_Barbosa/';
+  const BASE = 'https://luxesmilee.com/';
   const dicho = [];
   const mira = (p, re, etiqueta) => {
     if (!existsSync(p)) { ok(false, `${p}: no existe`); return; }
@@ -516,7 +508,7 @@ console.log('\n12. la direccion del inicio: una sola, en todos los sitios');
   mira('blog/carillas-porcelana/index.html', /"position":1,"name":"Inicio","item":"([^"]+)"/, 'miga de pan');
   // El enlace visible es relativo, asi que no entra en la comparacion de arriba:
   // lo cubre el barrido de «nada enlaza a la raiz» que viene despues.
-  ok(/<a href="\/Dra\.Angela_Barbosa\/">Inicio<\/a>/.test(readFileSync('blog/carillas-porcelana/index.html', 'utf8')),
+  ok(/<a href="\/">Inicio<\/a>/.test(readFileSync('blog/carillas-porcelana/index.html', 'utf8')),
      'el «Inicio» visible del blog lleva al inicio canonico');
 
   for (const [donde, valor] of dicho) {
@@ -524,8 +516,11 @@ console.log('\n12. la direccion del inicio: una sola, en todos los sitios');
   }
   ok(dicho.length >= 10, `${dicho.length} declaraciones comprobadas`);
 
-  // Y que nada enlace a la raiz: enlazar a una direccion que luego canoniza en
-  // otra es la contradiccion que hace que Google se salte el canonical.
+  // Y que nada enlace a la copia: enlazar a una direccion que luego canoniza en
+  // otra es la contradiccion que hace que Google se salte el canonical. El alias
+  // si lleva a la ficha (es la grafia tecleada de la direccion de Maps), y la
+  // ficha es la copia misma.
+  ok(!/Dra\.Angela_Barbosa/.test(readFileSync('sitemap.xml', 'utf8')), 'el sitemap no lista la copia de la ficha');
   const publicas = [];
   (function andar(dir) {
     for (const e of readdirSync(dir)) {
@@ -535,9 +530,11 @@ console.log('\n12. la direccion del inicio: una sola, en todos los sitios');
       if (e.endsWith('.html') && e !== 'googleaf18a76309de9be5.html') publicas.push(q.replace(/^\.\//, ''));
     }
   })('.');
-  const culpables = publicas.filter((f) => /href="\/(?:#|")/.test(readFileSync(f, 'utf8')));
+  const exentas = ['Dra.Angela_Barbosa/index.html', 'dra-angela-barbosa/index.html'];
+  const culpables = publicas.filter((f) => !exentas.includes(f)
+    && /href="(?:https:\/\/luxesmilee\.com)?\/Dra\.Angela_Barbosa\//.test(readFileSync(f, 'utf8')));
   ok(culpables.length === 0,
-     culpables.length ? `enlazan a la raiz: ${culpables.join(', ')}` : `las ${publicas.length} paginas publicas enlazan al inicio canonico`);
+     culpables.length ? `enlazan a la copia de la ficha: ${culpables.join(', ')}` : `las ${publicas.length} paginas publicas enlazan al inicio canonico`);
 }
 
 // ── 13. el preconnect al host de Zeus ─────────────────────────────────────

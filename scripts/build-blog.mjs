@@ -14,20 +14,17 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-/* La ruta que el sitio canoniza como inicio. Se importa en vez de repetirse:
-   si un dia cambia, el sitemap y la miga de pan la siguen solas. */
-import { RUTA_FICHA } from './build-ficha.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /* `LX_OUT`, como `LX_CONTENT`, existe solo para el detector: le deja correr este
    build entero contra datos rotos y mirar lo que sale, sin escribir en el repo. */
 const SALIDA = process.env.LX_OUT || ROOT;
 const SITE = 'https://luxesmilee.com';
-/* El inicio, tal y como el sitio lo canoniza desde el 18-sep-2026. Los enlaces
-   internos apuntan aqui y no a la raiz a proposito: enlazar a una direccion que
-   luego canoniza en otra es la contradiccion que hace que Google ignore el
-   canonical. La raiz sigue sirviendo lo mismo, no se rompe ningun enlace viejo. */
-const INICIO = `/${RUTA_FICHA}/`;
+/* El inicio es la raiz. Del 18-sep al 4-dic-2026 se declaro en /Dra.Angela_Barbosa/
+   y Google lo ignoro siempre; ver scripts/build-ficha.mjs. Los enlaces internos
+   apuntan a la direccion canonica: enlazar a una que luego canoniza en otra es la
+   contradiccion que hace que Google ignore el canonical. */
+const INICIO = '/';
 const V = '20261109a'; // cache-bust de CSS
 const VJS = '20260927d'; // cache-bust de tracking.js (mantener en sync con index/landings)
 
@@ -284,7 +281,7 @@ function articlePage(a) {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${SITE}/${RUTA_FICHA}/` },
+        { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${SITE}/` },
         { '@type': 'ListItem', position: 2, name: 'Blog', item: SITE + '/blog/' },
         { '@type': 'ListItem', position: 3, name: a.title, item: url },
       ],
@@ -369,10 +366,9 @@ ${footer()}`;
 function sitemap() {
   const today = new Date().toISOString().slice(0, 10);
   const urls = [
-    // El inicio se declara en la direccion que va en la ficha de Google, que
-    // es la que el sitio canoniza desde el 18-sep-2026. La raiz sigue sirviendo
-    // lo mismo, pero solo una de las dos puede ser la indexada.
-    { loc: `${SITE}/${RUTA_FICHA}/`, priority: '1.0', changefreq: 'monthly' },
+    // El inicio es la raiz (4-dic-2026). /Dra.Angela_Barbosa/ no va: es una copia
+    // con canonical a la raiz, y el sitemap solo lista las canonicas.
+    { loc: `${SITE}/`, priority: '1.0', changefreq: 'monthly' },
     { loc: `${SITE}/diseno-de-sonrisa/`, priority: '0.9', changefreq: 'monthly' },
     { loc: `${SITE}/rehabilitacion-oral/`, priority: '0.9', changefreq: 'monthly' },
     { loc: `${SITE}/carillas/`, priority: '0.9', changefreq: 'monthly' },
